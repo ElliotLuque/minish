@@ -49,3 +49,54 @@ static int run_single_builtin(const command_t *cmd, shell_state_t *shell) {
     int out_copy = dup(STDOUT_FILENO);
     if (in_copy < 0 || out_copy < 0) {
         perror("dup");
+        if (in_copy >= 0) {
+            close(in_copy);
+        }
+        if (out_copy >= 0) {
+            close(out_copy);
+        }
+        return 1;
+    }
+
+    if (apply_redirections(cmd) != 0) {
+        dup2(in_copy, STDIN_FILENO);
+        dup2(out_copy, STDOUT_FILENO);
+        close(in_copy);
+        close(out_copy);
+        return 1;
+    }
+
+    int status = execute_builtin(shell, cmd->argv);
+
+    if (dup2(in_copy, STDIN_FILENO) < 0 || dup2(out_copy, STDOUT_FILENO) < 0) {
+        perror("dup2");
+    }
+    close(in_copy);
+    close(out_copy);
+    return status;
+}
+
+int execute_pipeline(const pipeline_t *pipeline, shell_state_t *shell) {
+    if (pipeline->count == 0) {
+        return 0;
+    }
+
+    if (pipeline->count == 1 && pipeline->commands[0].argc > 0 && is_builtin(pipeline->commands[0].argv[0])) {
+        return run_single_builtin(&pipeline->commands[0], shell);
+    }
+
+    pid_t *pids = xmalloc(sizeof(pid_t) * pipeline->count);
+    int prev_read = -1;
+    int started = 0;
+
+    for (int i = 0; i < pipeline->count; ++i) {
+        int pipefd[2] = {-1, -1};
+        bool needs_pipe = i < pipeline->count - 1;
+
+        if (needs_pipe && pipe(pipefd) != 0) {
+            perror("pipe");
+            if (prev_read != -1) {
+                close(prev_read);
+            }
+            for (int j = 0; j < started; ++j) {
+                waitpid(pids[j], NULL, 0);
