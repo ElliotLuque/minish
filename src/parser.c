@@ -114,3 +114,62 @@ static void free_command(command_t *cmd) {
     }
     free(cmd->argv);
     free(cmd->input_file);
+    free(cmd->output_file);
+    init_command(cmd);
+}
+
+static void add_argv(command_t *cmd, const char *arg) {
+    cmd->argv = xrealloc(cmd->argv, sizeof(char *) * (cmd->argc + 2));
+    cmd->argv[cmd->argc++] = xstrdup(arg);
+    cmd->argv[cmd->argc] = NULL;
+}
+
+static int parse_tokens(token_list_t *tokens, pipeline_t *pipeline, char **err_msg) {
+    if (tokens->count == 0) {
+        pipeline->commands = NULL;
+        pipeline->count = 0;
+        return 0;
+    }
+
+    pipeline->commands = NULL;
+    pipeline->count = 0;
+
+    command_t current;
+    init_command(&current);
+
+    for (int i = 0; i < tokens->count; ++i) {
+        char *tok = tokens->items[i];
+
+        if (strcmp(tok, "|") == 0) {
+            if (current.argc == 0) {
+                *err_msg = xstrdup("Pipe sin comando");
+                free_command(&current);
+                free_pipeline(pipeline);
+                return -1;
+            }
+            pipeline->commands = xrealloc(pipeline->commands, sizeof(command_t) * (pipeline->count + 1));
+            pipeline->commands[pipeline->count++] = current;
+            init_command(&current);
+            continue;
+        }
+
+        if (strcmp(tok, "<") == 0) {
+            if (i + 1 >= tokens->count || strcmp(tokens->items[i + 1], "|") == 0) {
+                *err_msg = xstrdup("Falta archivo para redireccion de entrada");
+                free_command(&current);
+                free_pipeline(pipeline);
+                return -1;
+            }
+            if (current.input_file != NULL) {
+                *err_msg = xstrdup("Redireccion de entrada duplicada");
+                free_command(&current);
+                free_pipeline(pipeline);
+                return -1;
+            }
+            current.input_file = xstrdup(tokens->items[++i]);
+            continue;
+        }
+
+        if (strcmp(tok, ">") == 0 || strcmp(tok, ">>") == 0) {
+            if (i + 1 >= tokens->count || strcmp(tokens->items[i + 1], "|") == 0) {
+                *err_msg = xstrdup("Falta archivo para redireccion de salida");
