@@ -100,3 +100,55 @@ int execute_pipeline(const pipeline_t *pipeline, shell_state_t *shell) {
             }
             for (int j = 0; j < started; ++j) {
                 waitpid(pids[j], NULL, 0);
+            }
+            free(pids);
+            return 1;
+        }
+
+        pid_t pid = fork();
+        if (pid < 0) {
+            perror("fork");
+            if (pipefd[0] != -1) {
+                close(pipefd[0]);
+            }
+            if (pipefd[1] != -1) {
+                close(pipefd[1]);
+            }
+            if (prev_read != -1) {
+                close(prev_read);
+            }
+            for (int j = 0; j < started; ++j) {
+                waitpid(pids[j], NULL, 0);
+            }
+            free(pids);
+            return 1;
+        }
+
+        if (pid == 0) {
+            signal(SIGINT, SIG_DFL);
+
+            if (prev_read != -1) {
+                if (dup2(prev_read, STDIN_FILENO) < 0) {
+                    perror("dup2");
+                    _exit(1);
+                }
+            }
+
+            if (needs_pipe) {
+                if (dup2(pipefd[1], STDOUT_FILENO) < 0) {
+                    perror("dup2");
+                    _exit(1);
+                }
+            }
+
+            if (pipefd[0] != -1) {
+                close(pipefd[0]);
+            }
+            if (pipefd[1] != -1) {
+                close(pipefd[1]);
+            }
+            if (prev_read != -1) {
+                close(prev_read);
+            }
+
+            if (apply_redirections(&pipeline->commands[i]) != 0) {
