@@ -173,3 +173,61 @@ static int parse_tokens(token_list_t *tokens, pipeline_t *pipeline, char **err_m
         if (strcmp(tok, ">") == 0 || strcmp(tok, ">>") == 0) {
             if (i + 1 >= tokens->count || strcmp(tokens->items[i + 1], "|") == 0) {
                 *err_msg = xstrdup("Falta archivo para redireccion de salida");
+                free_command(&current);
+                free_pipeline(pipeline);
+                return -1;
+            }
+            if (current.output_file != NULL) {
+                *err_msg = xstrdup("Redireccion de salida duplicada");
+                free_command(&current);
+                free_pipeline(pipeline);
+                return -1;
+            }
+            current.output_file = xstrdup(tokens->items[++i]);
+            current.append_output = strcmp(tok, ">>") == 0;
+            continue;
+        }
+
+        add_argv(&current, tok);
+    }
+
+    if (current.argc == 0) {
+        *err_msg = xstrdup("Comando incompleto al final");
+        free_command(&current);
+        free_pipeline(pipeline);
+        return -1;
+    }
+
+    pipeline->commands = xrealloc(pipeline->commands, sizeof(command_t) * (pipeline->count + 1));
+    pipeline->commands[pipeline->count++] = current;
+    return 0;
+}
+
+int parse_line(const char *line, pipeline_t *out_pipeline, char **err_msg) {
+    token_list_t tokens = {0};
+    *err_msg = NULL;
+
+    if (tokenize(line, &tokens, err_msg) != 0) {
+        free_tokens(&tokens);
+        return -1;
+    }
+
+    int rc = parse_tokens(&tokens, out_pipeline, err_msg);
+    free_tokens(&tokens);
+    return rc;
+}
+
+void free_pipeline(pipeline_t *pipeline) {
+    for (int i = 0; i < pipeline->count; ++i) {
+        command_t *cmd = &pipeline->commands[i];
+        for (int a = 0; a < cmd->argc; ++a) {
+            free(cmd->argv[a]);
+        }
+        free(cmd->argv);
+        free(cmd->input_file);
+        free(cmd->output_file);
+    }
+    free(pipeline->commands);
+    pipeline->commands = NULL;
+    pipeline->count = 0;
+}
