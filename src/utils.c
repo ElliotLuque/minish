@@ -14,3 +14,20 @@ void *xmalloc(size_t size) {
     return ptr;
 }
 
+void *xrealloc(void *ptr, size_t size) {
+    void *new_ptr = realloc(ptr, size);
+    if (new_ptr == NULL) {
+        perror("realloc");
+        exit(EXIT_FAILURE);
+    }
+    return new_ptr;
+}
+
+char *xstrdup(const char *s) {
+    char *copy = strdup(s);
+    if (copy == NULL) {
+        perror("strdup");
+        exit(EXIT_FAILURE);
+    }
+    return copy;
+}
