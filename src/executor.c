@@ -152,3 +152,54 @@ int execute_pipeline(const pipeline_t *pipeline, shell_state_t *shell) {
             }
 
             if (apply_redirections(&pipeline->commands[i]) != 0) {
+                _exit(1);
+            }
+
+            if (is_builtin(pipeline->commands[i].argv[0])) {
+                int st = execute_builtin(shell, pipeline->commands[i].argv);
+                _exit(st);
+            }
+
+            execvp(pipeline->commands[i].argv[0], pipeline->commands[i].argv);
+            fprintf(stderr, "%s: %s\n", pipeline->commands[i].argv[0], strerror(errno));
+            _exit(127);
+        }
+
+        pids[i] = pid;
+        started++;
+
+        if (prev_read != -1) {
+            close(prev_read);
+        }
+        if (pipefd[1] != -1) {
+            close(pipefd[1]);
+        }
+        prev_read = pipefd[0];
+    }
+
+    if (prev_read != -1) {
+        close(prev_read);
+    }
+
+    int final_status = 0;
+    for (int i = 0; i < pipeline->count; ++i) {
+        int st = 0;
+        if (waitpid(pids[i], &st, 0) < 0) {
+            perror("waitpid");
+            final_status = 1;
+            continue;
+        }
+        if (i == pipeline->count - 1) {
+            if (WIFEXITED(st)) {
+                final_status = WEXITSTATUS(st);
+            } else if (WIFSIGNALED(st)) {
+                final_status = 128 + WTERMSIG(st);
+            } else {
+                final_status = 1;
+            }
+        }
+    }
+
+    free(pids);
+    return final_status;
+}
