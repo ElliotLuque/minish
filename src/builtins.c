@@ -33,3 +33,39 @@ static int builtin_cd(char **argv) {
     return 0;
 }
 
+static int builtin_pwd(void) {
+    char *cwd = getcwd(NULL, 0);
+    if (cwd == NULL) {
+        perror("pwd");
+        return 1;
+    }
+    printf("%s\n", cwd);
+    free(cwd);
+    return 0;
+}
+
+static int builtin_echo(char **argv) {
+    int i = 1;
+    bool no_newline = false;
+    bool first = true;
+
+    if (argv[i] != NULL && strcmp(argv[i], "-n") == 0) {
+        no_newline = true;
+        i++;
+    }
+
+    for (; argv[i] != NULL; ++i) {
+        if (!first) {
+            putchar(' ');
+        }
+        fputs(argv[i], stdout);
+        first = false;
+    }
+
+    if (!no_newline) {
+        putchar('\n');
+    }
+    return 0;
+}
+
+static int builtin_exit(shell_state_t *shell, char **argv) {
