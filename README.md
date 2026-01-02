@@ -14,3 +14,18 @@ Mini shell en C con:
 make
 ```
 
+## Ejecutar
+
+```bash
+./minish
+```
+
+## Ejemplos
+
+```bash
+ls -la
+pwd
+cd /tmp
+echo hola mundo > salida.txt
+cat < salida.txt | wc -c
+```
