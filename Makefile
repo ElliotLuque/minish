@@ -8,3 +8,14 @@ OBJ = $(SRC:.c=.o)
 TARGET = minish
 
 .PHONY: all clean
+
+all: $(TARGET)
+
+$(TARGET): $(OBJ)
+	$(CC) $(CFLAGS) $(OBJ) -o $(TARGET) $(LDFLAGS)
+
+src/%.o: src/%.c include/minish.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	rm -f $(OBJ) $(TARGET)
