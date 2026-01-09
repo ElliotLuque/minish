@@ -50,3 +50,29 @@ int main(void) {
         }
 
         got_sigint = 0;
+
+        if (read > 0 && line[read - 1] == '\n') {
+            line[read - 1] = '\0';
+        }
+
+        if (line[0] == '\0') {
+            continue;
+        }
+
+        pipeline_t pipeline = {0};
+        char *parse_error = NULL;
+
+        if (parse_line(line, &pipeline, &parse_error) != 0) {
+            fprintf(stderr, "Error de sintaxis: %s\n", parse_error != NULL ? parse_error : "desconocido");
+            free(parse_error);
+            shell.last_status = 2;
+            continue;
+        }
+
+        shell.last_status = execute_pipeline(&pipeline, &shell);
+        free_pipeline(&pipeline);
+    }
+
+    free(line);
+    return shell.last_status;
+}
