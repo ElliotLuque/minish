@@ -24,3 +24,29 @@ int main(void) {
     sa.sa_handler = handle_sigint;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0;
+    sigaction(SIGINT, &sa, NULL);
+
+    char *line = NULL;
+    size_t cap = 0;
+
+    while (!shell.should_exit) {
+        if (isatty(STDIN_FILENO)) {
+            printf("minish$ ");
+            fflush(stdout);
+        }
+
+        errno = 0;
+        ssize_t read = getline(&line, &cap, stdin);
+        if (read < 0) {
+            if (errno == EINTR) {
+                if (got_sigint && isatty(STDIN_FILENO)) {
+                    puts("");
+                }
+                got_sigint = 0;
+                clearerr(stdin);
+                continue;
+            }
+            break;
+        }
+
+        got_sigint = 0;
