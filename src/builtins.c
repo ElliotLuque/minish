@@ -69,3 +69,38 @@ static int builtin_echo(char **argv) {
 }
 
 static int builtin_exit(shell_state_t *shell, char **argv) {
+    int status = shell->last_status;
+    if (argv[1] != NULL) {
+        char *end = NULL;
+        long val = strtol(argv[1], &end, 10);
+        if (*argv[1] == '\0' || (end != NULL && *end != '\0')) {
+            fprintf(stderr, "exit: numero invalido: %s\n", argv[1]);
+            return 1;
+        }
+        status = (int) (val & 0xFF);
+    }
+    shell->should_exit = true;
+    shell->last_status = status;
+    return status;
+}
+
+int execute_builtin(shell_state_t *shell, char **argv) {
+    if (argv == NULL || argv[0] == NULL) {
+        return 0;
+    }
+
+    if (strcmp(argv[0], "cd") == 0) {
+        return builtin_cd(argv);
+    }
+    if (strcmp(argv[0], "pwd") == 0) {
+        return builtin_pwd();
+    }
+    if (strcmp(argv[0], "echo") == 0) {
+        return builtin_echo(argv);
+    }
+    if (strcmp(argv[0], "exit") == 0) {
+        return builtin_exit(shell, argv);
+    }
+
+    return 1;
+}
