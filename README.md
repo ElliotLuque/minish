@@ -2,8 +2,8 @@
 
 Mini shell en C con:
 
-- ejecucion de comandos externos con argumentos (`fork` + `execvp`)
-- manejo de errores basico
+- ejecución de comandos externos con argumentos (`fork` + `execvp`)
+- manejo de errores básico
 - pipelines (`|`)
 - redirecciones (`<`, `>`, `>>`)
 - builtins: `cd`, `pwd`, `echo`, `exit`
